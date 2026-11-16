@@ -275,9 +275,12 @@ Item {
     return !!(e && keyOf(e.id) === p)
   }
 
-  // Helper windows of other plugins (Liquid Glass test/tuner) aren't apps.
+  // Helper windows of other plugins (Liquid Glass test/tuner) and system
+  // portals (file chooser, screen-share picker) aren't apps: the portal
+  // process outlives its dialog and would linger as a background app.
   function ignored(appId) {
     return appId.indexOf("org.omarchy.glass-test") === 0 || appId.indexOf("chrome-__run_user") === 0
+        || appId.indexOf("xdg-desktop-portal") === 0 || appId === "hyprland-share-picker"
   }
 
   function hyprAppId(tl) {
