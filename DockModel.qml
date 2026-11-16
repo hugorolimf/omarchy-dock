@@ -105,7 +105,7 @@ DockCore {
         var appId = hyprAppId(wsTops[t])
         if (appId && !ignored(appId)) apps.push(appId)
       }
-      wsList.push({ id: ws.id, name: vitrine.on ? vitrine.label(ws.id) : String(ws.name || ws.id), apps: apps, minApps: [] })
+      wsList.push({ id: ws.id, name: wsLabel(ws.id), apps: apps, minApps: [] })
     }
     // Minimized windows still belong to the workspace they left (the
     // windowing script keeps it in windowing-minimized): its tile shows them.
@@ -196,7 +196,9 @@ DockCore {
   }
   property var prevWin: ({})
   DockVitrine { id: vitrine; dock: root }
-  function wsLabel(id) { return vitrine.on ? vitrine.label(id) : String(id) }
+  // Omarchy gives each monitor a block of ten ids (laptop 1-10, next 11-20…)
+  // and shows them as 1-10 on every screen; the dock labels them the same way.
+  function wsLabel(id) { return vitrine.on ? vitrine.label(id) : String(id > 0 ? (id - 1) % 10 + 1 : id) }
 
   // address -> workspace a minimized window left (windowing-minimized lines:
   // address x y w h tiled workspace).
