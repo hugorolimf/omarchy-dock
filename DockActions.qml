@@ -20,7 +20,9 @@ DockModel {
         var lines = text.split("\n")
         for (var i = 0; i < lines.length; i++) {
           var f = lines[i].split("\t")
-          if (f[0] === "W" && f[1] && Number(f[2]) > 0) {
+          // The shell's own windows (OmaWhatsApp and other plugins) share its
+          // pid: never remember them, or the shell turns into a background app.
+          if (f[0] === "W" && f[1] && Number(f[2]) > 0 && root.keyOf(f[1]) !== "org.quickshell") {
             var k = root.keyOf(f[1])
             withWin[k] = true
             seen[k] = { id: f[1], pid: Number(f[2]) }
@@ -75,12 +77,17 @@ DockModel {
   // closes (a windowing script may instead end the process, keeping web apps
   // apart), or a plain TERM for one left running in the background.
   function quitApp(item) {
+    // OmaWhatsApp lives inside the shell: ask it to close, never end the shell.
+    if (root.keyOf(item.id) === "omawhatsapp") {
+      Quickshell.execDetached(["/usr/share/omarchy/bin/omarchy-shell", "io.github.moizibnyousaf.omawhatsapp", "closeApp"])
+      return
+    }
     if (item.windows.length > 0) {
       var cls = String(item.windows[0].appId || item.id).replace(/["\\]/g, "")
       hyprEval("windowing_quit", cls,
         'for _, w in ipairs(hl.get_windows() or {}) do if w.class == "' + cls + '" then ' +
         'hl.dispatch(hl.dsp.window.close({ window = "address:" .. w.address })) end end')
-    } else if (item.bgPid > 0) {
+    } else if (item.bgPid > 0 && root.keyOf(item.id) !== "org.quickshell") {
       Quickshell.execDetached(["kill", "-TERM", String(item.bgPid)])
     }
   }
