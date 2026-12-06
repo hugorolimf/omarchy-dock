@@ -89,6 +89,9 @@ Item {
   // The icon just dropped off the dock: it vanishes where it was let go.
   property string poofKey: ""
   property real hoverX: -1000
+  // Icon under the pointer: magnification only starts on an icon itself,
+  // not when the pointer merely gets near the dock.
+  property string hoverKey: ""
   property bool hovering: false
 
   // Workspaces of the dock's monitor: [{ id, name, apps: [appId] }], special ones left out.
@@ -275,6 +278,23 @@ Item {
     return !!(e && keyOf(e.id) === p)
   }
 
+  // Same app even when the window class and the pin name differ: compares
+  // both ways and through the resolved desktop entry, so a running window
+  // and the same app in the background never show as two icons.
+  function appKey(appId) {
+    var e = entryFor(appId)
+    return e && e.id ? keyOf(e.id) : keyOf(appId)
+  }
+  function sameApp(a, b) {
+    return matches(a, b) || matches(b, a) || appKey(a) === appKey(b)
+  }
+
+  // Plugin windows run inside the shell and all report appId org.quickshell;
+  // tell OmaWhatsApp's window apart by title so it joins its pinned icon.
+  function matchesTitle(pin, tl) {
+    return keyOf(pin) === "omawhatsapp" && keyOf(tl.appId) === "org.quickshell" && tl.title === "OmaWhatsApp"
+  }
+
   // Helper windows of other plugins (Liquid Glass test/tuner) and system
   // portals (file chooser, screen-share picker) aren't apps: the portal
   // process outlives its dialog and would linger as a background app.
@@ -284,6 +304,7 @@ Item {
   }
 
   function hyprAppId(tl) {
+    if (tl.title === "OmaWhatsApp" && tl.lastIpcObject && tl.lastIpcObject["class"] === "org.quickshell") return "omawhatsapp"
     if (tl.wayland && tl.wayland.appId) return tl.wayland.appId
     var ipc = tl.lastIpcObject
     return ipc && ipc["class"] ? ipc["class"] : ""

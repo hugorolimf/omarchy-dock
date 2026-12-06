@@ -30,21 +30,30 @@ DockCore {
       return { ws: -1, address: "", mon: null, minimized: false }
     })
     // Recording mode (DockVitrine): only windows on its workspaces.
+    var from = minimizedFrom()
     if (vitrine.on) {
-      var leftWs = minimizedFrom()
-      var keep = place.map(function(pl) { return vitrine.has(pl.minimized ? leftWs[root.addr(pl.address)] : pl.ws) })
+      var keep = place.map(function(pl) { return vitrine.has(pl.minimized ? from[root.addr(pl.address)] : pl.ws) })
       tops = tops.filter(function(t, i) { return keep[i] })
       place = place.filter(function(pl, i) { return keep[i] })
     }
+    // "Only this workspace": isolate apps, running dots, badges, hover fan and
+    // minimized thumbnails to the current workspace, while workspace tiles and
+    // background-app tracking still see every window.
+    var appTops = tops, appPlace = place
+    if (cfg.currentWorkspaceOnly && currentWs > 0) {
+      var inWs = place.map(function(pl) { return (pl.minimized ? from[root.addr(pl.address)] : pl.ws) === currentWs })
+      appTops = tops.filter(function(t, i) { return inWs[i] })
+      appPlace = place.filter(function(pl, i) { return inWs[i] })
+    }
 
     function addWindow(item, k) {
-      item.windows.push(tops[k])
-      item.places.push(place[k])
-      if (place[k].minimized) item.minimized.push(place[k].address)
-      else item.shown.push(tops[k])
-      if (place[k].ws === currentWs) item.here.push(tops[k])
-      if (!monitor || place[k].mon === monitor) item.onMonitor++
-      if (place[k].ws > 0 && item.workspaces.indexOf(place[k].ws) < 0) item.workspaces.push(place[k].ws)
+      item.windows.push(appTops[k])
+      item.places.push(appPlace[k])
+      if (appPlace[k].minimized) item.minimized.push(appPlace[k].address)
+      else item.shown.push(appTops[k])
+      if (appPlace[k].ws === currentWs) item.here.push(appTops[k])
+      if (!monitor || appPlace[k].mon === monitor) item.onMonitor++
+      if (appPlace[k].ws > 0 && item.workspaces.indexOf(appPlace[k].ws) < 0) item.workspaces.push(appPlace[k].ws)
     }
     function newItem(id, isPinned) {
       var e = entryFor(id)
@@ -56,18 +65,18 @@ DockCore {
     var out = []
     for (var i = 0; i < pinned.length; i++) {
       var pinItem = newItem(pinned[i], true)
-      for (var j = 0; j < tops.length; j++) {
-        if (matches(pinned[i], tops[j].appId)) { addWindow(pinItem, j); used[j] = true }
+      for (var j = 0; j < appTops.length; j++) {
+        if (matches(pinned[i], appTops[j].appId) || matchesTitle(pinned[i], appTops[j])) { addWindow(pinItem, j); used[j] = true }
       }
       out.push(pinItem)
     }
     var extra = ({})
-    for (var k = 0; k < tops.length; k++) {
-      if (used[k] || !tops[k].appId || ignored(tops[k].appId)) continue
-      var key = keyOf(tops[k].appId)
+    for (var k = 0; k < appTops.length; k++) {
+      if (used[k] || !appTops[k].appId || ignored(appTops[k].appId)) continue
+      var key = appKey(appTops[k].appId)
       if (extra[key] === undefined) {
         extra[key] = out.length
-        out.push(newItem(tops[k].appId, false))
+        out.push(newItem(appTops[k].appId, false))
       }
       addWindow(out[extra[key]], k)
     }
@@ -76,7 +85,7 @@ DockCore {
     for (var bk in bgApps) {
       var bg = bgApps[bk], found = false
       for (var b = 0; b < out.length; b++) {
-        if (matches(out[b].id, bg.id) || keyOf(out[b].id) === bk) {
+        if (sameApp(out[b].id, bg.id) || keyOf(out[b].id) === bk) {
           found = true
           if (out[b].windows.length === 0) { out[b].background = true; out[b].bgPid = bg.pid }
         }
@@ -88,8 +97,6 @@ DockCore {
         out.push(bgItem)
       }
     }
-    // "Only this workspace": pinned apps stay, running ones need a window here.
-    if (cfg.currentWorkspaceOnly) out = out.filter(function(it) { return it.pinned || it.background || it.here.length > 0 || it.minimized.length > 0 })
     // "Only this monitor" (one dock per screen): running apps need a window on it.
     if (cfg.monitorAppsOnly) out = out.filter(function(it) { return it.pinned || it.background || it.onMonitor > 0 })
 
@@ -109,7 +116,6 @@ DockCore {
     }
     // Minimized windows still belong to the workspace they left (the
     // windowing script keeps it in windowing-minimized): its tile shows them.
-    var from = minimizedFrom()
     for (var mt = 0; mt < tops.length; mt++) {
       if (!place[mt].minimized || !tops[mt].appId || ignored(tops[mt].appId)) continue
       for (var wl = 0; wl < wsList.length; wl++)
@@ -129,9 +135,9 @@ DockCore {
 
     // Minimized windows: ones already down keep their spot, new ones go last.
     var minNow = ({})
-    for (var mk = 0; mk < tops.length; mk++) {
-      if (place[mk].minimized && place[mk].address && tops[mk].appId && !ignored(tops[mk].appId))
-        minNow[root.addr(place[mk].address)] = { toplevel: tops[mk], appId: tops[mk].appId }
+    for (var mk = 0; mk < appTops.length; mk++) {
+      if (appPlace[mk].minimized && appPlace[mk].address && appTops[mk].appId && !ignored(appTops[mk].appId))
+        minNow[root.addr(appPlace[mk].address)] = { toplevel: appTops[mk], appId: appTops[mk].appId }
     }
     var order = minOrder.filter(function(a) { return minNow[a] !== undefined })
     for (var na in minNow) if (order.indexOf(na) < 0) order.push(na)

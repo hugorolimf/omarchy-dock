@@ -20,6 +20,7 @@ Item {
   readonly property real centerX: dock.restStripLeft + index * dock.slot + dock.slot / 2
   readonly property real dist: Math.abs(dock.hoverX - centerX)
   readonly property real zoom: dock.hovering && dock.hoverX > -500
+      && (dock.hoverKey !== "" || dock.fanKey !== "" || dock.dragKey !== "")
     ? 1 + (dock.maxScale - 1) * Math.exp(-(dist * dist) / (2 * Math.pow(dock.baseSize * 1.15, 2))) : 1
   // 0..1: grows in when added (app opened), shrinks away when
   // (un)pinned or when its last window closes.

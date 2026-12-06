@@ -149,6 +149,8 @@ DockModel {
   // The pointer entered/left an app's icon. Several windows: open its fan
   // after a short rest (at once if another fan is already open).
   function hoverApp(key, inside) {
+    if (inside) hoverKey = key
+    else if (hoverKey === key) hoverKey = ""
     if (inside) {
       var it = itemMap[key]
       fanWant = it && it.windows.length > 1 && menuIndex < 0 && dragKey === "" ? key : ""
