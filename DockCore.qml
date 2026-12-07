@@ -11,8 +11,10 @@ Item {
 
   // Portuguese is the source language; anything else gets English.
   readonly property bool portuguese: Qt.locale().name.indexOf("pt") === 0
-  readonly property var english: ({" — minimizada": " — minimized", "Mostrar todas as janelas": "Show all windows", "Remover": "Remove", "Abrir nova janela": "New window", "Mover para a área ": "Move to workspace ", "Mover para uma área nova": "Move to a new workspace", "Minimizar": "Minimize", "Restaurar": "Restore", "Fechar janelas": "Close windows", "Encerrar app": "Quit app", "Fixar na dock": "Keep in Dock", "Desafixar da dock": "Remove from Dock", " — em segundo plano": " — running in the background"})
+  readonly property var english: ({" — minimizada": " — minimized", "Mostrar todas as janelas": "Show all windows", "Remover": "Remove", "Abrir nova janela": "New window", "Mover para a área ": "Move to workspace ", "Mover para uma área nova": "Move to a new workspace", "Minimizar": "Minimize", "Restaurar": "Restore", "Fechar janelas": "Close windows", "Encerrar app": "Quit app", "Fixar na dock": "Keep in Dock", "Desafixar da dock": "Remove from Dock", " — em segundo plano": " — running in the background", "Nova área": "New workspace", "Nada aberto": "Nothing open", "←  →  mover     1–0  pular     Enter  abrir     F2  dar nome     Esc  fechar": "←  →  move     1–0  jump     Enter  switch     F2  name     Esc  close", "Área ": "Workspace ", " minimizada(s)": " minimized", "Nome da área": "Workspace name", "digite para buscar     ←  →  mover     Enter  abrir     F2  dar nome     Esc  fechar": "type to search     ←  →  move     Enter  switch     F2  name     Esc  close", "Buscar: ": "Search: ", "trabalhando": "working", "resultados": "results", "abrir": "open", "limpar": "clear", "áreas": "workspaces", "dar nome": "name", "Buscar": "Search", "Minimizadas": "Minimized", " · minimizada": " · minimized", "sem área": "no workspace", "sugestão": "suggestion", "sugestões": "suggestions", "janela": "window", "janelas": "windows", "minimizada": "minimized", "minimizadas": "minimized", "mudança": "change", "mudanças": "changes", "resultado": "result", "resultados": "results", "hoje ": "today ", "Pedir ao Claude": "Ask Claude", "Acha por assunto ou faz o que você escreveu": "Finds by subject, or does what you wrote", "novo nome: ": "new name: ", "nova cor": "new colour", "IA desligada": "AI off", "organizar": "tidy up", "Organizar": "Tidy up", "aplicar tudo": "apply all", "cancelar": "cancel", "pensando…": "thinking…", "O Claude está pensando…": "Claude is thinking…", "Nada para mudar: está tudo no lugar.": "Nothing to change: everything is in place.", " mudança(s)": " change(s)", "IA": "AI", "agora": "now", "há ": "", "Procurar por assunto": "Search by subject", "Procurando…": "Searching…", "O Claude lê os títulos das janelas": "Claude reads the window titles", "mover para ": "move to ", "cor": "colour", "mover": "move", "fechar": "close", "Buscar janela ou área…": "Search a window or workspace…", "Resultados": "Results", "Nada encontrado": "Nothing found", " janela(s)": " window(s)", "vazia": "empty", "Enter abre uma área vazia.": "Enter opens an empty workspace.", "↑ ↓  áreas     Enter  abrir     F2  nome     Esc  fechar": "↑ ↓  workspaces     Enter  switch     F2  name     Esc  close", "↑ ↓  resultados     Enter  abrir     Esc  limpar": "↑ ↓  results     Enter  open     Esc  clear", "atual": "current"})
   function tr(text) { return portuguese ? text : (english[text] || text) }
+  // "1 janela", "3 janelas".
+  function count(n, one, many) { return n + " " + tr(n === 1 ? one : many) }
 
   property var shell: null
   property var manifest: null
@@ -101,6 +103,9 @@ Item {
   readonly property int currentWs: monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id
     : (Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : -1)
   readonly property bool showWorkspaces: cfg.showWorkspaces && workspaceList.length > 0
+  // One button that opens the overview (AreasWindow) instead of a tile each.
+  readonly property bool wsButton: showWorkspaces && cfg.workspaceButton
+  readonly property int wsSlots: wsButton ? 1 : workspaceList.length
   onCurrentWsChanged: { root.rebuild(); readMaximized() }
 
   // Minimized windows, like macOS: each gets a thumbnail of its own at the
@@ -125,7 +130,7 @@ Item {
   // Like macOS, icons shrink when the dock would run past the screen width
   // (220 px covers the plate padding and the window's side room).
   readonly property real screenWidth: dockScreen ? dockScreen.width : 1920
-  readonly property real fitUnits: items.length * 1.08 + (showWorkspaces ? workspaceList.length * 1.38 + 0.2 : 0)
+  readonly property real fitUnits: items.length * 1.08 + (showWorkspaces ? wsSlots * 1.38 + 0.2 : 0)
     + (minShown ? minOrder.length * 1.08 + 0.2 : 0)
   readonly property int fitSize: fitUnits > 0 ? Math.floor((screenWidth - 220) / fitUnits) : 96
   readonly property int baseSize: Math.max(24, Math.min(96, cfg.iconSize, fitSize))
@@ -140,7 +145,7 @@ Item {
   readonly property real slot: baseSize + spacing
   // Each section: its separator, the row's leading gap, then cells that carry
   // their trailing gap (the plate drops the very last one).
-  readonly property real restWsWidth: showWorkspaces ? (spacing + 1) + spacing + workspaceList.length * (tileWidth + spacing) : 0
+  readonly property real restWsWidth: showWorkspaces ? (spacing + 1) + spacing + wsSlots * (tileWidth + spacing) : 0
   readonly property real restMinWidth: minShown ? (spacing + 1) + spacing + minOrder.length * slot : 0
   readonly property real restPlateWidth: dockModel.count * slot + restWsWidth + restMinWidth + pad * 2 - spacing
   readonly property real restStripLeft: (screenWidth - restPlateWidth) / 2 + pad

@@ -37,6 +37,15 @@ Icons that swell under your pointer, one dock per screen, and real refractive gl
 - 🫥 **Gets out of the way.** Optional auto-hide, a compact mode that shrinks the
   dock when the pointer leaves, and it reserves its own space so tiled windows never
   end up underneath it.
+- 🧭 **One button for your workspaces** (optional). Instead of a tile per workspace,
+  a single button opens an overview: one band per workspace with live thumbnails of
+  its windows, a name and a colour you choose, and a search box. Drag a thumbnail to
+  another band to move the window. With it on, **Super+Tab** opens the overview.
+- ✨ **Smart workspaces** (optional, off by default). If the
+  [Claude Code](https://claude.com/claude-code) CLI is installed and signed in, Claude
+  suggests a name, a summary and a colour for each workspace and points out a window
+  that seems to be on the wrong one. It only suggests: windows move only when you
+  click. Window titles are sent to Anthropic.
 - 🗂️ **Right-click menu**: the app's windows, show all windows, new window, move to
   another workspace, minimize, restore, close windows, quit the app.
 - 🌍 English and Portuguese, following your system language.
@@ -82,6 +91,7 @@ menu → bar settings) to reach its settings.
 - Omarchy with the Quattro shell (Quickshell) and Hyprland's Lua config.
 - Optional: [Liquid Glass](https://github.com/fasi96/omarchy-liquid-glass) for the
   glass effect. Without it the dock uses a translucent plate.
+- Optional: the `claude` CLI, signed in, for Smart workspaces.
 
 Nothing else is installed and no system file is touched.
 
@@ -92,6 +102,14 @@ Nothing else is installed and no system file is touched.
   A file named `vitrine` there (workspace ids, like `21=1 22=2`), which you create
   by hand, limits the dock to those workspaces and renames them; it is how the demo
   was recorded on a clean desktop. Without it nothing changes.
+  With the workspace button on, it also keeps `area-names.json`, `area-colors.json`,
+  `area-seen.json`, `area-time.json`, `areas-ai.json` and `areas-key`, and publishes
+  `engine-<monitor>.json` and `related-<monitor>` (workspace names, colours and
+  summaries) for other plugins to read.
+- `~/.local/state/omarchy/toggles/hypr/hugorolimf-dock-areas.lua`: a layer rule
+  for the overview and, only while the workspace button is on, Super+Tab bound to it
+  (in place of Omarchy's default). Turning the button off rewrites the file without
+  the key, so Super+Tab goes back to Omarchy.
 - `~/.local/state/omarchy/toggles/hypr/hugorolimf-dock-glass.lua`: only while
   Liquid Glass is switched on from the dock's panel. Omarchy loads files in this
   folder on every Hyprland reload; switching the glass off deletes it.
@@ -131,10 +149,13 @@ monitor.
 ```bash
 omarchy plugin remove io.github.hugorolimf.dock
 rm -rf ~/.local/state/omarchy/io.github.hugorolimf.dock
-rm -f ~/.local/state/omarchy/toggles/hypr/hugorolimf-dock-glass.lua && hyprctl reload
+rm -f ~/.local/state/omarchy/toggles/hypr/hugorolimf-dock-{glass,areas}.lua && hyprctl reload
 omarchy-restart-shell
 ```
 
 ## License
 
 [MIT](LICENSE) © Hugo Rolim Filho
+
+The overview uses the [Onest](https://github.com/googlefonts/onest) typeface, shipped in
+`fonts/` under the [SIL Open Font License](fonts/Onest-OFL.txt).

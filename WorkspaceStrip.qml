@@ -10,7 +10,7 @@ import qs.Commons as Commons
 Item {
   id: wsBox
   required property var dock
-  visible: dock.showWorkspaces
+  visible: dock.showWorkspaces && !dock.wsButton
   anchors.bottom: parent.bottom
   implicitWidth: wsRow.implicitWidth
   implicitHeight: dock.baseSize

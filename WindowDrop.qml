@@ -24,8 +24,10 @@ Item {
   property bool shown: false
   readonly property real aspect: from.h > 0 ? from.w / from.h : 1.6
   // Hanging over the tile: a small card of the window, just above it.
-  readonly property real cardW: Math.max(tile.w * 2.2, 120)
-  readonly property var card: ({ x: tile.x + tile.w / 2 - cardW / 2, y: tile.y - cardW / aspect - 12, w: cardW, h: cardW / aspect })
+  // (Over a card of the overview, which is big: inside it instead.)
+  readonly property real cardW: tile.big ? Math.min(tile.w * 0.7, tile.h * 0.6 * aspect) : Math.max(tile.w * 2.2, 120)
+  readonly property var card: ({ x: tile.x + tile.w / 2 - cardW / 2,
+    y: tile.big ? tile.y + (tile.h - cardW / aspect) / 2 : tile.y - cardW / aspect - 12, w: cardW, h: cardW / aspect })
   readonly property var toplevel: {
     var list = Hyprland.toplevels.values || []
     var a = address.replace(/^0x/, "")
@@ -55,13 +57,16 @@ Item {
     seq = Number(f[0])
     if (first) return   // left over from before the shell started
     var phase = f[1], ws = Number(f[3])
-    var mine = phase !== "hover" && phase !== "drop" || (dock.wsMap[String(ws)] !== undefined && !!dock.wsStrip)
+    var mine = phase !== "hover" && phase !== "drop" || dock.dropKnows(ws)
     if (phase === "start") dock.windowDragging = true
     else if (phase === "end") finish()
     else if (phase === "leave" || !mine) leave()
     else if (phase === "hover") {
-      var t = dock.wsStrip.tileRect(ws)
+      var s = dock.dockScreen
+      var t = dock.dropRect(ws, Number(f[4]) - (s ? s.x : 0), Number(f[5]) - (s ? s.y : 0))
       if (!t) { leave(); return }
+      // Onto the single workspace button: the overview opens to take it.
+      if (dock.wsButton && !dock.areasOpen) { dock.openAreas(true); Qt.callLater(publish) }
       address = f[2]
       from = local(Number(f[6]), Number(f[7]), Math.max(1, Number(f[8])), Math.max(1, Number(f[9])))
       tile = t
@@ -88,6 +93,7 @@ Item {
   function finish() {
     leave()
     dock.windowDragging = false
+    if (dock.areasDrop) dock.closeAreas()
   }
 
   // The tile bounces as the window lands in it, a moment after the drop.
@@ -95,7 +101,7 @@ Item {
     id: landed
     property int ws: -1
     interval: 200
-    onTriggered: { drop.dock.landedWs = ws; landedReset.restart(); drop.dock.windowDragging = false }
+    onTriggered: { drop.dock.landedWs = ws; landedReset.restart(); drop.dock.windowDragging = false; if (drop.dock.areasDrop) drop.dock.closeAreas() }
   }
   Timer { id: landedReset; interval: 500; onTriggered: drop.dock.landedWs = -1 }
 
@@ -110,11 +116,11 @@ Item {
   }
   function publish() {
     var s = dock.dockScreen
-    if (!s || !dock.wsStrip || dock.monitorName === "") return
-    var lines = []
-    for (var i = 0; i < dock.workspaceList.length; i++) {
-      var id = dock.workspaceList[i].id, r = dock.wsStrip.tileRect(id)
-      if (r) lines.push([id, Math.round(r.x + s.x), Math.round(r.y + s.y), Math.round(r.w), Math.round(r.h)].join(" "))
+    if (!s || dock.monitorName === "") return
+    var lines = [], rects = dock.dropRects()
+    for (var i = 0; i < rects.length; i++) {
+      var r = rects[i]
+      lines.push([r.id, Math.round(r.x + s.x), Math.round(r.y + s.y), Math.round(r.w), Math.round(r.h)].join(" "))
     }
     tilesFile.setText(lines.join("\n") + "\n")
   }

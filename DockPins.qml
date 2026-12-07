@@ -5,7 +5,7 @@ import QtQuick
 
 // Fourth layer of the dock (see DockCore): pins and drag to reorder, what
 // the dock tells the windowing script (cover-<monitor>), and its IPC.
-DockActions {
+DockSmart {
   id: root
 
   function savePins() {

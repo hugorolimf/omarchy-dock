@@ -148,6 +148,7 @@ PanelWindow {
     }
 
       WorkspaceStrip { dock: win.dock }
+      WorkspaceButton { dock: win.dock }
 
     // Minimized windows, like macOS: a thumbnail of each at the right end,
     // its app's icon in the corner. Click one to bring it back.

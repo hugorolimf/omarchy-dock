@@ -13,14 +13,16 @@ import QtQuick
 //
 // The logic is built in layers, each extending the one before: DockCore
 // (settings, sizes, shared state, icons) -> DockModel (what it shows) ->
-// DockActions (what clicks do) -> DockPins (pins, cover, IPC). The pieces on
+// DockActions (what clicks do) -> DockAreas (workspace button + overview) -> DockSmart (its smart side) ->
+// DockPins (pins, cover, IPC). The pieces on
 // screen get the dock as `dock`: DockWindow (with AppCell, AppMenu,
-// WindowFan, WorkspaceStrip, MinimizedStrip), ExposeWindow, FlyWindow and
-// WindowDrop.
+// WindowFan, WorkspaceStrip or WorkspaceButton, MinimizedStrip), ExposeWindow,
+// AreasWindow (with AreaCard), FlyWindow and WindowDrop.
 DockPins {
   id: root
 
   ExposeWindow { dock: root }
+  AreasWindow { dock: root }
   FlyWindow { dock: root }
   DockWindow { dock: root }
   WindowDrop { dock: root }

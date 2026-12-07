@@ -35,6 +35,8 @@ FileView {
     property real opacity: 0.72
     property bool liquidGlass: false
     property bool showWorkspaces: true
+    property bool workspaceButton: false
+    property bool areasSmart: false
     property bool workspaceBadges: true
     property bool moveMenu: true
     property bool currentWorkspaceOnly: false
