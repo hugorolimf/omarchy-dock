@@ -127,7 +127,7 @@ PanelWindow {
               anchors.centerIn: parent
               width: Math.min(implicitWidth, parent.parent.width - 20)
               elide: Text.ElideRight
-              text: (etile.toplevel && etile.toplevel.title || (exposeRoot.app ? exposeRoot.app.name : ""))
+              text: (etile.toplevel && exposeWin.dock.cleanTitle(etile.toplevel.title) || (exposeRoot.app ? exposeRoot.app.name : ""))
                     + (etile.place.minimized ? dock.tr(" — minimizada") : "")
               color: Commons.Color.menu.text
               font.pixelSize: 13

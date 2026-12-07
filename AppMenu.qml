@@ -34,7 +34,7 @@ Rectangle {
         var act = dock.activeWindow(app)
         for (var wi = 0; wi < Math.min(app.windows.length, 6); wi++) {
           var pl = (app.places || [])[wi] || {}
-          m.push({ t: app.windows[wi].title || app.name, a: "win", i: wi,
+          m.push({ t: dock.cleanTitle(app.windows[wi].title) || app.name, a: "win", i: wi,
                    mark: wi === act ? "✓" : pl.minimized ? "◆" : "" })
         }
         if (app.windows.length > 1) m.push({ t: dock.tr("Mostrar todas as janelas"), a: "expose" })

@@ -111,7 +111,7 @@ DockAreas {
   }
   function aiMoveFor(address) {
     if (!smart) return null
-    for (var i = 0; i < aiMoves.length; i++) if (aiMoves[i].address === address) return aiMoves[i]
+    for (var i = 0; i < aiMoves.length; i++) if (bare(aiMoves[i].address) === bare(address)) return aiMoves[i]
     return null
   }
   // The overview opened: ask about the workspaces whose windows changed
@@ -227,7 +227,7 @@ DockAreas {
           root.aiAreas = next
           aiFile.setText(JSON.stringify(next) + "\n")
           root.aiMoves = (r.moves || []).filter(function(m) { return m && m.a && root.wsMap[String(m.to)] !== undefined })
-            .map(function(m) { return { address: String(m.a), to: Number(m.to), why: String(m.why || "").slice(0, 80) } })
+            .map(function(m) { return { address: root.bare(String(m.a)), to: Number(m.to), why: String(m.why || "").slice(0, 80) } })
         }
       }
     }
@@ -238,7 +238,7 @@ DockAreas {
     if (!(to > 0)) return
     Hyprland.refreshToplevels()
     dispatch('hl.dsp.window.move({ workspace = "' + Number(to) + '", window = "address:' + addr(address) + '", follow = false })')
-    aiMoves = aiMoves.filter(function(m) { return m.address !== address })
+    aiMoves = aiMoves.filter(function(m) { return bare(m.address) !== bare(address) })
     areasRead.restart()
   }
 }

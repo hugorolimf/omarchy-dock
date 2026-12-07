@@ -204,7 +204,7 @@ Item {
           anchors.centerIn: parent
           width: Math.min(implicitWidth, card.width * 0.85 - 16)
           elide: Text.ElideRight
-          text: (card.toplevel && card.toplevel.title || fan.app.name) + (card.place.minimized ? dock.tr(" — minimizada") : "")
+          text: (card.toplevel && dock.cleanTitle(card.toplevel.title) || fan.app.name) + (card.place.minimized ? dock.tr(" — minimizada") : "")
           color: Commons.Color.menu.text
           font.pixelSize: 12
         }

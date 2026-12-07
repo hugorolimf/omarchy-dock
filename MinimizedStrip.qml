@@ -132,7 +132,7 @@ Row {
             anchors.centerIn: parent
             width: Math.min(implicitWidth, 360 - 16)
             elide: Text.ElideRight
-            text: (mcell.toplevel && mcell.toplevel.title) || (dock.entryFor(mcell.entry.appId) || {}).name || mcell.entry.appId || ""
+            text: (mcell.toplevel && dock.cleanTitle(mcell.toplevel.title)) || (dock.entryFor(mcell.entry.appId) || {}).name || mcell.entry.appId || ""
             color: Commons.Color.menu.text
             font.pixelSize: 13
           }
