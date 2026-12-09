@@ -46,32 +46,14 @@ PanelWindow {
     readonly property string face: onest.status === FontLoader.Ready ? onest.name : "Inter Variable"
     readonly property int head: 70
 
-    // This monitor's workspaces as plain data, replaced only when something
-    // really changed: [{ id, key, label, given, wins: [{ address, appId,
-    // title, working }] (most recent first), minCount }].
+    // This monitor's workspaces as plain data (AreasData), replaced only
+    // when something really changed.
     property var areas: []
     property string areasSign: ""
+    AreasData { id: areasData; dock: areasWin.dock }
     function refresh() {
       if (!dock.areasOpen) return
-      var out = []
-      for (var i = 0; i < dock.wsModel.count; i++) {
-        var key = dock.wsModel.get(i).key, ws = dock.wsMap[key]
-        if (!ws || dock.wsClosing[key] !== undefined) continue
-        var wins = dock.areaWindows(Number(key)).reverse().map(function(w) {
-          var m = dock.aiMoveFor(w.address), to = m ? dock.wsMap[String(m.to)] : null
-          return { address: w.address, appId: w.appId, title: w.title, working: !!w.working, minimized: !!w.minimized,
-                   move: m && to && m.to !== Number(key) ? { to: m.to, toName: dock.areaNames[String(m.to)] || dock.aiName(m.to) || dock.tr("Área ") + to.name, why: m.why } : null }
-        })
-        out.push({ id: Number(key), key: key, label: ws.name, num: (ws.name.length < 2 ? "0" : "") + ws.name, given: dock.areaNames[key] || "", auto: dock.aiName(Number(key)), summary: dock.aiSummary(Number(key)),
-                   ownTint: dock.areaColors[key] || "", tint: dock.areaTint(Number(key)), wins: wins, minCount: (ws.minApps || []).length })
-      }
-      // Minimized windows no workspace claims: a group of their own, last.
-      var loose = dock.looseMinimized().map(function(w) {
-        return { address: w.address, appId: w.appId, title: w.title, working: false, minimized: true, move: null }
-      })
-      if (loose.length > 0)
-        out.push({ id: -1, key: "min", label: "", num: "↓", loose: true, given: dock.tr("Minimizadas"), auto: "", summary: "",
-                   ownTint: "", tint: "", wins: loose, minCount: loose.length })
+      var out = areasData.build()
       var sign = JSON.stringify(out)
       if (sign === areasSign) return
       areasSign = sign
@@ -103,6 +85,15 @@ PanelWindow {
     readonly property int bandH: 168
     readonly property int newH: 52
     readonly property int leftW: 256
+    readonly property int tileGap: 10
+    // A thumbnail's width in a band of width w holding n windows: narrower
+    // when there are many, never under 64 (the rest is then clipped).
+    function tileWidth(n, w) {
+      return n > 0 ? Math.max(64, Math.min(190, Math.floor((w - leftW - 14 - tileGap * (n - 1)) / n))) : 0
+    }
+    // The thumbnails that capture live (AreasLive): in sight, at most 12.
+    readonly property var liveWins: liveBudget.live
+    AreasLive { id: liveBudget; overview: view; list: flick; bandW: flick.width - 24 }
     readonly property bool hasNew: dock.newWsId > 0
     property string query: ""
     // Every band, top to bottom, with where it sits: { kind: "area" | "new",
@@ -210,30 +201,8 @@ PanelWindow {
     }
     Component.onCompleted: dock.areasView = view
 
-    Keys.onPressed: function(event) {
-      if (editKey !== "") return
-      var ctrl = event.modifiers & Qt.ControlModifier
-      var plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
-      var enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
-      if (event.key === Qt.Key_Escape) { if (pickKey !== "") pickKey = ""; else if (query !== "") query = ""; else dock.closeAreas() }
-      else if (ctrl && event.key === Qt.Key_Up) move(-1)
-      else if (ctrl && event.key === Qt.Key_Down) move(1)
-      else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) step(-1)
-      else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) step(1)
-      else if (event.key === Qt.Key_Left) side(-1)
-      else if (event.key === Qt.Key_Right) side(1)
-      else if (enter) openSel()
-      else if (event.key === Qt.Key_F2 && selArea) editKey = selArea.key
-      else if (event.key === Qt.Key_F3 && selArea) dock.cycleAreaColor(selArea.id)
-      else if (event.key === Qt.Key_Backspace && query !== "") query = query.slice(0, -1)
-      else if (query === "" && plain && event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
-        var n = event.key - Qt.Key_0
-        dock.goArea(dock.wsBase + (n === 0 ? 10 : n))
-      }
-      else if (plain && event.text.length === 1 && (event.text > " " || (event.text === " " && query !== ""))) query += event.text
-      else return
-      event.accepted = true
-    }
+    AreasKeys { id: keys; overview: view }
+    Keys.onPressed: function(event) { keys.handle(event) }
 
     Rectangle {
       anchors.fill: parent
@@ -277,50 +246,7 @@ PanelWindow {
       }
       MouseArea { anchors.fill: parent; onClicked: view.pickKey = "" }
 
-      // What is typed; on the right, Claude on or off (a click).
-      Rectangle { x: 12; y: 12; width: parent.width - 24; height: 44; radius: 10; color: Qt.rgba(view.ink.r, view.ink.g, view.ink.b, 0.06) }
-      Text {
-        textFormat: Text.PlainText
-        x: 28; y: 12; height: 44
-        verticalAlignment: Text.AlignVCenter
-        text: "\uf002"
-        color: view.ink
-        opacity: 0.4
-        font.family: "JetBrainsMono Nerd Font"
-        font.pixelSize: 14
-      }
-      Text {
-        textFormat: Text.PlainText
-        x: 54; y: 12
-        width: parent.width - 54 - 56
-        height: 44
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-        text: view.query !== "" ? view.query : view.dock.tr("Buscar")
-        color: view.ink
-        opacity: view.query !== "" ? 1 : 0.4
-        font.family: view.face
-        font.pixelSize: 16
-      }
-      Text {
-        textFormat: Text.PlainText
-        anchors.right: parent.right
-        anchors.rightMargin: 28
-        y: 12; height: 44
-        verticalAlignment: Text.AlignVCenter
-        text: "✦"
-        color: view.dock.smart ? "#6b9bff" : view.ink
-        opacity: view.dock.smart ? 1 : 0.3
-        font.pixelSize: 16
-        SequentialAnimation on opacity {
-          running: view.dock.smart && view.dock.aiBusy && view.dock.areasShown
-          loops: Animation.Infinite
-          alwaysRunToEnd: true
-          NumberAnimation { to: 0.35; duration: 600 }
-          NumberAnimation { to: 1; duration: 600 }
-        }
-        MouseArea { anchors.fill: parent; anchors.margins: -8; onClicked: view.dock.cfg.areasSmart = !view.dock.cfg.areasSmart }
-      }
+      AreasHeader { width: parent.width; overview: view }
 
       Flickable {
         id: flick
@@ -344,29 +270,7 @@ PanelWindow {
             row: index
           }
         }
-        // What is being dragged, under the pointer.
-        Rectangle {
-          visible: view.dragWin !== null
-          x: Math.min(flick.width - width - 8, view.dragX + 14)
-          y: view.dragY - height / 2
-          z: 5
-          width: Math.min(260, ghost.implicitWidth + 24)
-          height: 30
-          radius: 10
-          color: Commons.Color.accent
-          Text {
-            id: ghost
-            textFormat: Text.PlainText
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, 236)
-            elide: Text.ElideRight
-            text: view.dragWin ? (view.dragWin.title || view.dock.appLabel(view.dragWin.appId)) : ""
-            color: view.paper
-            font.family: view.face
-            font.pixelSize: 13
-            font.weight: Font.Medium
-          }
-        }
+        AreasGhost { overview: view; maxX: flick.width }
         Text {
           textFormat: Text.PlainText
           visible: view.bands.length === 0

@@ -116,6 +116,17 @@ DockAreas {
   }
   // The overview opened: ask about the workspaces whose windows changed
   // since their last answer (all go in, for context; one call).
+  // Limits on what goes to the model and what comes back.
+  readonly property int aiMaxAreas: 20
+  readonly property int aiMaxWins: 30
+  readonly property int aiMaxTitle: 120
+  readonly property int aiMaxBytes: 32768
+  readonly property int aiMaxReply: 65536
+  // Size in UTF-8 bytes (a lone surrogate, as a cut title can leave,
+  // counts as the most it could be).
+  function utf8Len(t) {
+    try { return unescape(encodeURIComponent(String(t))).length } catch (e) { return String(t).length * 3 }
+  }
   function aiRefresh() {
     if (!smart || aiBusy) return
     var areas = [], asked = ({}), stale = false
@@ -126,16 +137,28 @@ DockAreas {
       var titles = wins.map(function(w) { return w.title }).sort().join("|"), was = aiAreas[String(id)]
       asked[String(id)] = { sign: sign, titles: titles }
       if (!was || was.labels === undefined || was.sign !== sign || (was.titles !== titles && Date.now() - (was.at || 0) > 20 * 60000)) stale = true
-      areas.push({ id: id, name: areaNames[String(id)] || "", minutes: minutesToday(id), windows: wins.map(function(w) {
-        return { a: w.address, app: appLabel(w.appId), title: w.title } }) })
+      if (areas.length >= aiMaxAreas) continue
+      areas.push({ id: id, name: String(areaNames[String(id)] || "").slice(0, 40), minutes: minutesToday(id), windows: wins.slice(0, aiMaxWins).map(function(w) {
+        return { a: w.address, app: String(appLabel(w.appId) || "").slice(0, 40), title: String(w.title || "").slice(0, aiMaxTitle) } }) })
     }
     if (!stale || areas.length === 0) return
+    // Never more than aiMaxBytes leave: the last workspaces are dropped
+    // until the request fits.
+    var input = JSON.stringify({ palette: areaPaletteNames, areas: areas })
+    while (utf8Len(input) > aiMaxBytes && areas.length > 1) {
+      areas.pop()
+      input = JSON.stringify({ palette: areaPaletteNames, areas: areas })
+    }
+    if (utf8Len(input) > aiMaxBytes) return
     aiAsked = asked
     aiBusy = true
-    aiProc.input = JSON.stringify({ palette: areaPaletteNames, areas: areas })
+    aiProc.input = input
     aiProc.command = ["bash", aiScript, "areas", aiLang]
     aiProc.running = true
+    aiGiveUp.restart()
   }
+  // Backstop to the script's own timeout: an answer that never ends is cut.
+  property Timer aiGiveUp: Timer { interval: 100000; onTriggered: aiProc.running = false }
   onAreasTickChanged: if (areasShown && !areasDrop) aiRefresh()
 
   // On its own, without the overview open: a while after windows come, go
@@ -211,6 +234,9 @@ DockAreas {
     onStarted: { write(input); stdinEnabled = false }
     stdout: StdioCollector {
       onStreamFinished: {
+        // The script stops reading past aiMaxReply bytes; anything that
+        // long is not a valid answer.
+        if (root.utf8Len(text) > root.aiMaxReply) return
         var r = root.aiJson(text), next = Object.assign({}, root.aiAreas)
         if (r && r.areas) {
           for (var id in root.aiAsked) {
@@ -231,7 +257,7 @@ DockAreas {
         }
       }
     }
-    onExited: { root.aiBusy = false; stdinEnabled = true }
+    onExited: { root.aiGiveUp.stop(); root.aiBusy = false; stdinEnabled = true }
   }
   // A suggested move, taken: the window goes there, the screen stays.
   function aiMove(address, to) {

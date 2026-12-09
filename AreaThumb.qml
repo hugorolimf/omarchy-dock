@@ -17,6 +17,9 @@ Item {
   required property var win
   required property int wi
   readonly property bool picked: view.selA === owner.row && view.selW === wi && !dock.areasDrop
+  // Live capture only for the tiles the overview allows (AreasLive: in
+  // sight, not clipped, a dozen at most); the rest show the app's icon.
+  readonly property bool live: !!view.liveWins[win.address]
   readonly property bool dragged: view.dragWin !== null && view.dragWin.address === win.address
   readonly property color ink: Commons.Color.menu.text
   readonly property var toplevel: {
@@ -61,12 +64,13 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: wide ? frame.height * aspect : frame.width
         height: wide ? frame.height : frame.width / aspect
-        // Captured only while the overview is up.
-        captureSource: tile.dock.areasShown && tile.toplevel ? tile.toplevel.wayland : null
+        // Captured only while the overview is up and the tile is allowed.
+        captureSource: tile.dock.areasShown && tile.live && tile.toplevel ? tile.toplevel.wayland : null
         live: true
         paintCursor: false
-        constraintSize: Qt.size(width * 2, height * 2)
-        visible: hasContent
+        // Never a buffer larger than 480 x 320, whatever the window's size.
+        constraintSize: Qt.size(Math.min(480, Math.ceil(width * 2)), Math.min(320, Math.ceil(height * 2)))
+        visible: hasContent && tile.live
       }
     }
     Item {
@@ -87,7 +91,7 @@ Item {
     }
     Image {
       anchors.centerIn: parent
-      visible: !shot.hasContent
+      visible: !shot.visible
       width: Math.min(parent.width, parent.height) * 0.42
       height: width
       sourceSize: Qt.size(width * 2, height * 2)

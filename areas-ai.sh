@@ -3,7 +3,8 @@
 # model, through the Claude Code CLI the user is logged into) about the
 # windows on each workspace. Only runs when the user turned the option on.
 #   $1  areas      $2  language of the answers (pt, en…)
-#   stdin: JSON (see DockSmart.qml)      stdout: the model's JSON answer
+#   stdin: JSON (see DockSmart.qml, at most 32 KiB)
+#   stdout: the model's JSON answer (cut past 64 KiB)
 # Exit 3: no claude command. The window titles go to Anthropic, nowhere else;
 # no tools, no session saved, none of the user's hooks or project files.
 command -v claude >/dev/null 2>&1 || exit 3
@@ -14,5 +15,7 @@ case "$1" in
   *) exit 2 ;;
 esac
 cd "${XDG_RUNTIME_DIR:-/tmp}" || exit 1
-exec timeout 90 claude -p --model haiku --tools "" --no-session-persistence --disable-slash-commands \
-  --strict-mcp-config --setting-sources project --system-prompt "$system" 2>/dev/null
+# Bounded both ways: at most 32 KiB in (the dock already trims it), at most
+# 64 KiB + 1 out (the dock drops an answer that long), 90 s in all.
+head -c 32768 | timeout 90 claude -p --model haiku --tools "" --no-session-persistence --disable-slash-commands \
+  --strict-mcp-config --setting-sources project --system-prompt "$system" 2>/dev/null | head -c 65537

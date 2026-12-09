@@ -20,9 +20,9 @@ Item {
   readonly property bool naming: !isNew && view.editKey === area.key
   readonly property bool picking: !isNew && view.pickKey === area.key
   readonly property color ink: Commons.Color.menu.text
-  readonly property int gap: 10
+  readonly property int gap: view.tileGap
   readonly property int count: info.wins.length
-  readonly property real tileW: count > 0 ? Math.max(64, Math.min(190, Math.floor((width - view.leftW - 14 - gap * (count - 1)) / count))) : 0
+  readonly property real tileW: view.tileWidth(count, width)
   x: 12
   y: info.y
   width: parent.width - 24

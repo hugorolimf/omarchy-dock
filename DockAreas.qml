@@ -201,15 +201,15 @@ DockActions {
   }
 
   // What the overview needs from Hyprland, in a file of Omarchy's toggles
-  // folder, written when missing or out of date (delete it and reload to
-  // drop it): blur behind the cards (only where something is drawn) and,
-  // with the single button on, Super + Tab, which says so in
-  // <stateDir>/areas-key ("seq monitor") for the dock of that monitor.
-  readonly property string areasLua: [
+  // folder, written by areas-lua.sh only while the overview is on (single
+  // workspace button) and when missing or out of date; turned off, the
+  // file is removed: blur behind the cards (only where something is drawn)
+  // and Super + Tab, which says so in <stateDir>/areas-key ("seq monitor")
+  // for the dock of that monitor.
+  readonly property string areasLua: !wsButton ? "" : [
     "-- io.github.hugorolimf.dock: workspace overview (no blur, no animation; Super + Tab opens it).",
-    "-- Written by the dock; delete this file and run hyprctl reload to turn it off.",
-    "hl.layer_rule({ name = \"hugorolimf-dock-areas\", match = { namespace = \"hugorolimf-dock-areas\" }, blur = false, no_anim = true, animation = \"none\" })"
-  ].concat(!wsButton ? [] : [
+    "-- Written by the dock while its single workspace button is on; turning it off removes this file.",
+    "hl.layer_rule({ name = \"hugorolimf-dock-areas\", match = { namespace = \"hugorolimf-dock-areas\" }, blur = false, no_anim = true, animation = \"none\" })",
     "local n = os.time() * 100",
     "hl.unbind(\"SUPER + TAB\")",
     "hl.bind(\"SUPER + TAB\", function()",
@@ -218,11 +218,12 @@ DockActions {
     "  local f = io.open(\"" + stateDir + "/areas-key\", \"w\")",
     "  if f then f:write(string.format(\"%d %s\\n\", n, m and m.name or \"\")) f:close() end",
     "end, { description = \"Workspace overview (Glass Dock)\" })"
-  ]).join("\n")
+  ].join("\n")
+  readonly property string areasLuaScript: String(Qt.resolvedUrl("areas-lua.sh")).replace(/^[a-z]+:\/\//, "")
   function writeAreasLua() {
-    Quickshell.execDetached(["sh", "-c",
-      'mkdir -p "$3"; [ -e "$3/areas-key" ] || : > "$3/areas-key"; printf "%s\\n" "$2" | cmp -s - "$1" || { mkdir -p "$(dirname "$1")" && printf "%s\\n" "$2" > "$1" && hyprctl reload; }',
-      "sh", (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/toggles/hypr/hugorolimf-dock-areas.lua", areasLua, stateDir])
+    Quickshell.execDetached(["bash", areasLuaScript,
+      (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/omarchy/toggles/hypr/hugorolimf-dock-areas.lua",
+      areasLua, stateDir, wsButton ? "1" : "0"])
   }
   // Settings load a moment after the dock starts: write once they have.
   property Timer areasLuaSoon: Timer { interval: 1500; running: true; onTriggered: root.writeAreasLua() }
